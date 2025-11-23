@@ -1,0 +1,34 @@
+[
+  {
+    "date": "2025-11-24T01:00",
+    "mood": "feeling good but a little tired",
+    "energy": "average but I am motivated",
+    "stress": "just some project deadlines",
+    "objectives": [
+      "finish my homework",
+      "go for walk"
+    ],
+    "summary": "Mood: feeling good but a little tired, Energy: average but I am motivated, Goals: finish my homework, go for walk"
+  },
+  {
+    "date": "2025-11-24 01:07",
+    "mood": "Tired",
+    "energy": "Super",
+    "stress": "Project Deadlines",
+    "objectives": [
+      "Walking",
+      "Meditation"
+    ],
+    "summary": "Mood: Tired, Energy: Super, Goals: Walking, Meditation"
+  },
+  {
+    "date": "2025-11-24 01:26",
+    "mood": "Feeling good",
+    "energy": "high energy",
+    "stress": "Nope",
+    "objectives": [
+      "walking"
+    ],
+    "summary": "Mood: Feeling good. Energy: high energy. Goals: walking."
+  }
+]

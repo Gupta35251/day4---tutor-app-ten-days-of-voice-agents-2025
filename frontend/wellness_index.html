@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Wellness Voice Companion</title>
+    <style>
+      body { font-family: Arial, sans-serif; background: #f2f6f3; }
+      .container { max-width: 460px; margin: 32px auto; background: #fff; border-radius: 10px; padding: 28px; box-shadow: 0 6px 24px #b1b1b166; }
+      h2 { text-align: center; font-weight: 700; font-size:2em;}
+      #dialog { margin-bottom: 10px; font-size: 1.2em; color: #1b4634; }
+      .input-section { display: flex; gap: 8px; margin-bottom: 10px;}
+      #input { flex:1; font-size:1em; border-radius: 6px; padding: 7px; border: 1px solid #92b4a7;}
+      button { height: 34px; border-radius: 8px; border: none; padding: 0 16px; font-size: 1em; color: #fff; background: #54b78c; cursor: pointer;}
+      #sendBtn[disabled] { background: #bbb; color: #fff; }
+      #voiceBtn { background: #e7b358; color: #393329;}
+      #newCheckinBtn { background:#7a99de; color: #fff; margin-top:10px;}
+      #summary { margin-top: 1em; background: #f9fafb; padding: 16px 16px 8px 16px; border-radius: 8px; border: 1px solid #d8e1dd;}
+      .summary-block { font-size:1.08em;line-height:1.45; color:#244552;}
+      .summary-block ul { margin: 5px 0 8px 18px;}
+      .summary-title { font-size:1.12em; font-weight:600; color:#135342;}
+      .summary-label { font-weight:600; color:#31707a;}
+      .summary-agent { padding:8px 0;color:#28703a;}
+      .summary-date { color:#666; font-size:0.98em;}
+    </style>
+</head>
+<body>
+    <div class="container">
+      <h2>Wellness Voice Companion</h2>
+      <div id="dialog"></div>
+      <div class="input-section">
+        <input type="text" id="input" placeholder="Type your answer...">
+        <button id="sendBtn" onclick="sendAnswer()">Send</button>
+        <button id="voiceBtn">🎤 Speak</button>
+      </div>
+      <button id="newCheckinBtn" style="display:none;" onclick="resetCheckin()">New Check-in</button>
+      <div id="summary"></div>
+    </div>
+    <script>
+    let update_key = '';
+    let recognition = null;
+    if ('webkitSpeechRecognition' in window) {
+      recognition = new webkitSpeechRecognition();
+      recognition.continuous = false; recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      recognition.onresult = function(event) {
+        document.getElementById('input').value = event.results[0][0].transcript;
+      };
+    }
+    document.getElementById('voiceBtn').onclick = function () {
+      if (recognition) recognition.start();
+    };
+    function speakText(text) {
+        // Replace commas, slashes, and HTML breaks with periods & pauses for natural speech
+        let cleanText = text.replace(/<br\s*\/?>/gi, ". ").replace(/[,\/]/g, ". ");
+        let synth = window.speechSynthesis;
+        let utter = new SpeechSynthesisUtterance(cleanText);
+        synth.speak(utter);
+    }
+    window.onload = function () { sendAnswer(true); };
+    function sendAnswer(init = false) {
+        let inputBox = document.getElementById('input');
+        let sendBtn = document.getElementById('sendBtn');
+        let answer = init ? '' : inputBox.value;
+        fetch('http://127.0.0.1:5000/checkin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                answer: answer,
+                update_key: update_key,
+                reset: init
+            })
+        })
+        .then(resp => resp.json())
+        .then(data => {
+            document.getElementById('dialog').innerHTML = data.question;
+            speakText(data.question);
+            if (!data.done) {
+                update_key = data.update_key;
+                inputBox.value = '';
+                document.getElementById('summary').innerHTML =
+                  `<pre>${JSON.stringify(data.order_state, null, 2)}</pre>`;
+            } else {
+                let entry = data.entry;
+                document.getElementById('summary').innerHTML =
+                  `<div class="summary-block">
+                    <span class="summary-title">Your Daily Wellness Check-in</span><br>
+                    <span class="summary-date">${entry.date}</span><br><br>
+                    <span class="summary-label">Mood:</span> ${entry.mood}<br>
+                    <span class="summary-label">Energy:</span> ${entry.energy}<br>
+                    <span class="summary-label">Stress:</span> ${entry.stress}<br>
+                    <span class="summary-label">Objectives:</span>
+                      <ul>
+                        ${entry.objectives.map(goal => `<li>${goal}</li>`).join("")}
+                      </ul>
+                    <div class="summary-agent"><em>Agent’s Summary:</em> ${entry.summary}</div>
+                  </div>`;
+                inputBox.style.display = 'none';
+                document.getElementById('voiceBtn').style.display = 'none';
+                sendBtn.textContent = 'Check-in Complete';
+                sendBtn.disabled = true;
+                document.getElementById('newCheckinBtn').style.display = '';
+            }
+        })
+        .catch(err => {
+            document.getElementById('dialog').innerText = "Error: " + err.message;
+        });
+    }
+    function resetCheckin() {
+        document.getElementById('input').value = '';
+        document.getElementById('input').style.display = '';
+        document.getElementById('voiceBtn').style.display = '';
+        let sendBtn = document.getElementById('sendBtn');
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Send';
+        document.getElementById('newCheckinBtn').style.display = 'none';
+        document.getElementById('summary').innerText = '';
+        update_key = '';
+        sendAnswer(true);
+    }
+    </script>
+</body>
+</html>
