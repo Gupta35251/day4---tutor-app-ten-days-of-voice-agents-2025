@@ -1,0 +1,14 @@
+[
+  {
+    "id": "variables",
+    "title": "Variables",
+    "summary": "Variables store values so you can reuse them later. They act as named containers for data, and help organize your code.",
+    "sample_question": "What is a variable and why is it useful?"
+  },
+  {
+    "id": "loops",
+    "title": "Loops",
+    "summary": "Loops let you repeat an action multiple times, making code efficient. For example, a 'for' loop repeats for a set number of times; a 'while' loop repeats until a condition changes.",
+    "sample_question": "Explain the difference between a for loop and a while loop."
+  }
+]

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Teach-the-Tutor Recall Coach</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f6fafd;
+    }
+    .container {
+      max-width: 460px;
+      margin: 32px auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 28px;
+      box-shadow: 0 6px 24px #b1b1b166;
+    }
+    h2 {
+      text-align: center;
+      font-weight: 700;
+      font-size: 2em;
+      color: #2a253c;
+      margin-bottom: 12px;
+    }
+    #question {
+      font-size: 1.18em;
+      color: #2a253c;
+      margin-bottom: 20px;
+      min-height: 80px;
+    }
+    .input-section {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    input[type=text] {
+      flex: 1;
+      font-size: 1em;
+      border-radius: 6px;
+      padding: 7px;
+      border: 1px solid #92b4a7;
+    }
+    button {
+      height: 34px;
+      border-radius: 8px;
+      border: none;
+      padding: 0 16px;
+      font-size: 1em;
+      color: #fff;
+      cursor: pointer;
+    }
+    #sendBtn {
+      background: #5c57de;
+    }
+    #sendBtn:disabled {
+      background: #bbb;
+      cursor: default;
+    }
+    #voiceBtn {
+      background: #e7b358;
+      color: #393329;
+    }
+    #newSessionBtn {
+      background: #54b78c;
+      color: #fff;
+      margin-top: 10px;
+      display: none;
+    }
+    .mode-label {
+      color: #2969a0;
+      font-weight: 700;
+    }
+    .voice-label {
+      color: #d17122;
+      font-size: 0.97em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Teach-the-Tutor Active Recall Coach</h2>
+    <div id="question">Loading...</div>
+    <div class="input-section">
+      <input type="text" id="input" placeholder="Type your answer or mode here..." autofocus />
+      <button id="sendBtn" onclick="sendAnswer()">Send</button>
+      <button id="voiceBtn" title="Speak your answer">Speak</button>
+    </div>
+    <button id="newSessionBtn" onclick="resetSession()">Start Over</button>
+  </div>
+
+  <script>
+    let currentMode = "";
+    let currentConceptId = "";
+    let recognition = null;
+
+    // Speech recognition setup
+    if ('webkitSpeechRecognition' in window) {
+      recognition = new webkitSpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      recognition.onresult = (event) => {
+        document.getElementById("input").value = event.results[0][0].transcript;
+      };
+      document.getElementById("voiceBtn").onclick = () => {
+        if (recognition) recognition.start();
+      };
+    } else {
+      document.getElementById("voiceBtn").disabled = true;
+    }
+
+    function speakText(text, voice) {
+      let cleanText = text.replace(/<br\s*\/?>/gi, ". ").replace(/&nbsp;/g, " ");
+      let synth = window.speechSynthesis;
+      let utter = new SpeechSynthesisUtterance(cleanText);
+      synth.speak(utter);
+    }
+
+    window.onload = () => sendAnswer(true);
+
+    function sendAnswer(init = false) {
+      const inputBox = document.getElementById("input");
+      const sendBtn = document.getElementById("sendBtn");
+
+      let userInput = inputBox.value.trim().toLowerCase();
+
+      // Normalize teach_back input
+      if (["teachback", "teach back"].includes(userInput)) {
+        userInput = "teach_back";
+      }
+
+      // Is user input a mode switch command?
+      let modeChoices = ["learn", "quiz", "teach_back"];
+      let isModeSwitch = modeChoices.includes(userInput);
+
+      // For switching mode, set new mode and empty answer
+      let modeToSend = (init || isModeSwitch) ? userInput : currentMode;
+      let answerToSend = (init || isModeSwitch) ? "" : userInput;
+
+      // If init is true, start with greeting
+      if (init) { modeToSend = ""; answerToSend = ""; }
+
+      sendBtn.disabled = true;
+
+      fetch("http://127.0.0.1:5000/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          answer: answerToSend,
+          mode: modeToSend,
+          concept: currentConceptId,
+          reset: false
+        })
+      })
+      .then((resp) => resp.json())
+      .then((data) => {
+        currentMode = data.mode;
+        currentConceptId = data.concept;
+
+        document.getElementById("question").innerHTML =
+          `<span class="mode-label">Mode: ${data.mode}</span> <span class="voice-label">&nbsp;Voice: ${data.voice}</span><br><br> ${data.question}`;
+
+        speakText(data.question, data.voice);
+
+        inputBox.value = "";
+        sendBtn.disabled = data.done;
+        document.getElementById("newSessionBtn").style.display = data.done ? "block" : "none";
+        if (!data.done) inputBox.focus();
+      })
+      .catch((err) => {
+        document.getElementById("question").innerText = "Error: " + err.message;
+        sendBtn.disabled = false;
+      });
+    }
+
+    function resetSession() {
+      currentMode = "";
+      currentConceptId = "";
+      document.getElementById("input").value = "";
+      document.getElementById("sendBtn").disabled = false;
+      document.getElementById("newSessionBtn").style.display = "none";
+      document.getElementById("question").innerText = "";
+      sendAnswer(true);
+      document.getElementById("input").focus();
+    }
+  </script>
+</body>
+</html>
